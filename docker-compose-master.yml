@@ -1,0 +1,61 @@
+version: '3.8'
+
+services:
+  namenode:
+    image: bde2020/hadoop-namenode:2.0.0-hadoop3.2.1-java8
+    container_name: namenode
+    restart: always
+    ports:
+      - "9870:9870"
+      - "9000:9000"
+    volumes:
+      - hadoop_namenode:/hadoop/dfs/name
+      - ./data:/data
+    environment:
+      - CLUSTER_NAME=hadoop-cluster
+      - CORE_CONF_fs_defaultFS=hdfs://10.147.17.x:9000  # ZeroTier IP Máy 1
+    env_file:
+      - ./hadoop.env
+    extra_hosts:
+      - "worker:10.147.17.y"  # ZeroTier IP Máy 2
+    networks:
+      - hadoop-net
+
+  resourcemanager:
+    image: bde2020/hadoop-resourcemanager:2.0.0-hadoop3.2.1-java8
+    container_name: resourcemanager
+    restart: always
+    ports:
+      - "8088:8088"
+    environment:
+      - CORE_CONF_fs_defaultFS=hdfs://10.147.17.x:9000
+      - YARN_CONF_yarn_resourcemanager_hostname=10.147.17.x
+      - YARN_CONF_yarn_resourcemanager_address=10.147.17.x:8032
+    env_file:
+      - ./hadoop.env
+    networks:
+      - hadoop-net
+
+  spark-master:
+    image: bitnami/spark:3.5
+    container_name: spark-master
+    environment:
+      - SPARK_MODE=master
+      - SPARK_MASTER_HOST=10.147.17.x  # ZeroTier IP
+      - SPARK_MASTER_PORT=7077
+      - SPARK_RPC_AUTHENTICATION_ENABLED=no
+      - SPARK_RPC_ENCRYPTION_ENABLED=no
+      - SPARK_DRIVER_MEMORY=6G
+      - SPARK_EXECUTOR_MEMORY=6G
+    ports:
+      - "7077:7077"
+      - "8080:8080"
+    volumes:
+      - ./spark-apps:/opt/spark-apps
+      - ./spark-data:/opt/spark-data
+    networks:
+      - hadoop-net
+
+networks:
+  hadoop-net:
+    driver: bridge

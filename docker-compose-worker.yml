@@ -1,0 +1,57 @@
+version: '3.8'
+
+services:
+  datanode:
+    image: bde2020/hadoop-datanode:2.0.0-hadoop3.2.1-java8
+    container_name: datanode
+    restart: always
+    volumes:
+      - hadoop_datanode:/hadoop/dfs/data
+    environment:
+      - SERVICE_PRECONDITION=10.147.17.x:9870  # Master IP
+      - CORE_CONF_fs_defaultFS=hdfs://10.147.17.x:9000
+    env_file:
+      - ./hadoop.env
+    extra_hosts:
+      - "master:10.147.17.x"
+    networks:
+      - hadoop-net
+
+  nodemanager:
+    image: bde2020/hadoop-nodemanager:2.0.0-hadoop3.2.1-java8
+    container_name: nodemanager
+    restart: always
+    environment:
+      - CORE_CONF_fs_defaultFS=hdfs://10.147.17.x:9000
+      - YARN_CONF_yarn_resourcemanager_hostname=10.147.17.x
+      - YARN_CONF_yarn_resourcemanager_address=10.147.17.x:8032
+      - YARN_CONF_yarn_nodemanager_resource_memory___mb=8192
+      - YARN_CONF_yarn_nodemanager_resource_cpu___vcores=4
+      - YARN_CONF_yarn_nodemanager_address=10.147.17.y:8041  # Worker IP
+    env_file:
+      - ./hadoop.env
+    networks:
+      - hadoop-net
+
+  spark-worker:
+    image: bitnami/spark:3.5
+    container_name: spark-worker
+    environment:
+      - SPARK_MODE=worker
+      - SPARK_MASTER_URL=spark://10.147.17.x:7077  # Master IP
+      - SPARK_WORKER_MEMORY=4G
+      - SPARK_WORKER_CORES=4
+      - SPARK_RPC_AUTHENTICATION_ENABLED=no
+      - SPARK_RPC_ENCRYPTION_ENABLED=no
+    volumes:
+      - ./spark-apps:/opt/spark-apps
+      - ./spark-data:/opt/spark-data
+    networks:
+      - hadoop-net
+
+networks:
+  hadoop-net:
+    driver: bridge
+
+volumes:
+  hadoop_datanode:
